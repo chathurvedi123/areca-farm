@@ -19,6 +19,21 @@
 // ============================================================
 const { KARNATAKA_DISTRICTS, canonDistrict } = require("./dataset");
 
+// Core districts with established, regularly reported arecanut markets.
+// Selected from the current Karnataka report by recent market coverage.
+const MAIN_ARECANUT_DISTRICTS = [
+  "Uttara Kannada",
+  "Shivamogga",
+  "Dakshina Kannada",
+  "Chikkamagaluru",
+  "Tumakuru",
+  "Udupi",
+  "Chitradurga",
+  "Davanagere",
+  "Hassan",
+  "Mysuru",
+];
+
 const DAY = 86400000;
 const ALL = "All varieties";
 const toDay = (iso) => Math.floor(Date.parse(iso + "T00:00:00Z") / DAY);
@@ -150,6 +165,7 @@ function makeSeries(dayMap) {
 
 function buildStore(rows) {
   const groups = new Map(); // "district|variety" -> Map(day -> bucket)
+  const marketGroups = new Map(); // "district|market" -> Map(day -> bucket)
   const add = (key, day, r) => {
     let g = groups.get(key);
     if (!g) groups.set(key, (g = new Map()));
@@ -162,6 +178,15 @@ function buildStore(rows) {
     const day = toDay(r[0]);
     add(r[1] + "|" + r[3], day, r);
     add(r[1] + "|" + ALL, day, r);
+    const market = String(r[2] || "").trim();
+    if (market && market !== "-") {
+      const key = r[1] + "|" + market;
+      let g = marketGroups.get(key);
+      if (!g) marketGroups.set(key, (g = new Map()));
+      let b = g.get(day);
+      if (!b) g.set(day, (b = { a: [], lo: [], hi: [], m: new Set() }));
+      b.a.push(r[6]); b.lo.push(r[4]); b.hi.push(r[5]); b.m.add(market);
+    }
     if (!varietiesOf.has(r[1])) varietiesOf.set(r[1], new Set());
     varietiesOf.get(r[1]).add(r[3]);
   }
@@ -169,6 +194,11 @@ function buildStore(rows) {
   for (const [key, dayMap] of groups) {
     const s = makeSeries(dayMap);
     if (s) series.set(key, s);
+  }
+  const marketSeries = new Map();
+  for (const [key, dayMap] of marketGroups) {
+    const s = makeSeries(dayMap);
+    if (s) marketSeries.set(key, s);
   }
   // district -> varieties sorted by number of trading days (most traded first)
   const districts = new Map();
@@ -179,7 +209,7 @@ function buildStore(rows) {
     if (list.length > 1) list.push(ALL);
     if (list.length) districts.set(d, list);
   }
-  return { series, districts };
+  return { series, districts, marketSeries };
 }
 
 function snapshot(s) {
@@ -194,22 +224,27 @@ function snapshot(s) {
 }
 
 function listDistricts(store) {
-  const known = new Set(KARNATAKA_DISTRICTS.map((d) => d.name));
-  const out = KARNATAKA_DISTRICTS.map((d) => ({ name: d.name, kn: d.kn }));
-  for (const name of store.districts.keys()) if (!known.has(name)) out.push({ name, kn: "" });
-  return out.map((d) => {
-    const vs = store.districts.get(d.name);
-    if (!vs) return { ...d, hasData: false };
+  return MAIN_ARECANUT_DISTRICTS.map((name) => {
+    const known = KARNATAKA_DISTRICTS.find((d) => d.name === name);
+    const d = { name, kn: known?.kn || "" };
+    const vs = store.districts.get(name);
+    if (!vs) return null;
     const s = store.series.get(d.name + "|" + vs[0]);
-    return { ...d, hasData: true, varieties: vs, defaultVariety: vs[0], latest: snapshot(s), observations: s.days.length };
-  });
+    const markets = [...store.marketSeries.entries()]
+      .filter(([key]) => key.startsWith(name + "|"))
+      .map(([key, marketSeries]) => ({ name: key.slice(name.length + 1), observations: marketSeries.days.length, latest: snapshot(marketSeries) }))
+      .sort((a, b) => b.observations - a.observations || a.name.localeCompare(b.name))
+      .slice(0, 5);
+    return { ...d, hasData: true, varieties: vs, defaultVariety: vs[0], latest: snapshot(s), observations: s.days.length, markets };
+  }).filter(Boolean);
 }
 
-function predictFor(store, district, variety, days, todayIso) {
+function predictFor(store, district, variety, days, market, todayIso) {
   const vs = store.districts.get(district);
   if (!vs) throw new Error(`No arecanut price data for ${district}`);
-  const variety_ = variety && vs.includes(variety) ? variety : vs[0];
-  const s = store.series.get(district + "|" + variety_);
+  const variety_ = market ? ALL : variety && vs.includes(variety) ? variety : vs[0];
+  const s = market ? store.marketSeries.get(district + "|" + market) : store.series.get(district + "|" + variety_);
+  if (!s) throw new Error(`No price history for ${market || variety_} in ${district}`);
   const today = toDay(todayIso || new Date().toISOString().slice(0, 10));
   const gap = Math.max(0, today - s.last); // days since last real data
 
@@ -238,7 +273,7 @@ function predictFor(store, district, variety, days, todayIso) {
   });
 
   return {
-    district, variety: variety_, varieties: vs, days,
+    district, market: market || null, variety: variety_, varieties: market ? [ALL] : vs, days,
     today: snapshot(s),
     dataAgeDays: gap,
     stale: gap > 30,

@@ -24,7 +24,7 @@ router.get("/predict", ready, (req, res) => {
     const days = parseInt(req.query.days, 10);
     if (!req.query.district) return res.status(400).json({ error: "district is required" });
     if (!days || days < 1 || days > 3650) return res.status(400).json({ error: "days must be 1 to 3650" });
-    res.json(prices.predict(req.query.district, req.query.variety, days));
+    res.json(prices.predict(req.query.district, req.query.variety, days, req.query.market));
   } catch (e) {
     res.status(400).json({ error: e.message });
   }

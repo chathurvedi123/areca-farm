@@ -18,7 +18,7 @@ export const PERIODS = [
 
 export const getPriceStatus = () => API.get("/prices/status").then((r) => r.data);
 export const getDistricts   = () => API.get("/prices/districts").then((r) => r.data);
-export const getForecast    = (district, variety, days) =>
-  API.get("/prices/predict", { params: { district, variety, days } }).then((r) => r.data);
+export const getForecast    = (district, variety, days, market) =>
+  API.get("/prices/predict", { params: { district, variety, days, market } }).then((r) => r.data);
 export const refreshPrices  = () =>
   API.post("/prices/refresh", {}, { timeout: 180000 }).then((r) => r.data);

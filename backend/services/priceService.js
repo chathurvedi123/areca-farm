@@ -95,5 +95,5 @@ module.exports = {
   isReady: () => state.ready,
   status: () => ({ ...state, refreshing }),
   districts: () => predictor.listDistricts(store),
-  predict: (district, variety, days) => predictor.predictFor(store, district, variety, days),
+  predict: (district, variety, days, market) => predictor.predictFor(store, district, variety, days, market),
 };

@@ -71,7 +71,7 @@ export default function PredictionPanel() {
   const [loadErr, setLoadErr] = useState("");
   const [search, setSearch] = useState("");
   const [district, setDistrict] = useState(null);
-  const [variety, setVariety] = useState(null);
+  const [market, setMarket] = useState("");
   const [info, setInfo] = useState(null);      // today's prices (1-day call)
   const [period, setPeriod] = useState(null);
   const [result, setResult] = useState(null);
@@ -97,20 +97,21 @@ export default function PredictionPanel() {
   }, []);
   useEffect(() => { loadDistricts(); }, [loadDistricts]);
 
-  const loadInfo = async (d, v) => {
+  const loadInfo = async (d, v, m = "") => {
     setBusy(true); setError("");
-    try { setInfo(await getForecast(d, v, 1)); }
+    try { setInfo(await getForecast(d, v, 1, m)); }
     catch (e) { setError(e.response?.data?.error || e.message); }
     finally { setBusy(false); }
   };
   const pickDistrict = async (d) => {
-    setDistrict(d.name); setVariety(null); setInfo(null); setStep("period");
-    await loadInfo(d.name, undefined);
+    setDistrict(d.name); setMarket(""); setInfo(null); setStep("period");
+    await loadInfo(d.name, undefined, "");
   };
-  const pickVariety = (v) => { setVariety(v); loadInfo(district, v); };
+  const pickMarket = (m) => { setMarket(m); loadInfo(district, undefined, m); };
+  const pickVariety = (v) => { loadInfo(district, v, market); };
   const pickPeriod = async (p) => {
     setBusy(true); setError(""); setPeriod(p);
-    try { setResult(await getForecast(district, info.variety, p.days)); setStep("result"); }
+    try { setResult(await getForecast(district, info.variety, p.days, market)); setStep("result"); }
     catch (e) { setError(e.response?.data?.error || e.message); }
     finally { setBusy(false); }
   };
@@ -121,11 +122,11 @@ export default function PredictionPanel() {
       setUpdMsg(r.busy ? "An update is already running." :
         `Fetched ${r.fetched} rows · ${r.added} new added to dataset.htm` + (r.errors?.length ? ` · ${r.errors.length} page(s) failed (${r.errors[0]})` : ""));
       await loadDistricts();
-      if (district) await loadInfo(district, info?.variety);
+      if (district) await loadInfo(district, info?.variety, market);
     } catch (e) { setUpdMsg("Update failed: " + (e.response?.data?.error || e.message)); }
     finally { setBusy(false); }
   };
-  const reset = () => { setStep("district"); setDistrict(null); setInfo(null); setResult(null); setError(""); };
+  const reset = () => { setStep("district"); setDistrict(null); setMarket(""); setInfo(null); setResult(null); setError(""); };
 
   // ── loading / error screens ──
   if (loadErr) return (
@@ -154,9 +155,9 @@ export default function PredictionPanel() {
       .sort((a, b) => Number(b.hasData) - Number(a.hasData) || a.name.localeCompare(b.name));
     return (
       <div>
-        <div style={{ fontWeight: 800, fontSize: 17, marginBottom: 4 }}>📍 Step 1 — Select your District</div>
+        <div style={{ fontWeight: 800, fontSize: 17, marginBottom: 4 }}>📍 Step 1 — Select a main arecanut district</div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>
-          All Karnataka districts · districts with arecanut price data are shown first
+          Major Karnataka arecanut districts with active market data
         </div>
         <div className="form-group" style={{ marginBottom: 12 }}>
           <input placeholder="Search district..." value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -187,13 +188,25 @@ export default function PredictionPanel() {
     <div>
       <button className="btn btn-secondary btn-sm" style={{ marginBottom: 14 }} onClick={reset}>← Change district</button>
       {error && <div className="msg-error">{error}</div>}
+      {district && (() => {
+        const districtInfo = districts.find((d) => d.name === district);
+        return districtInfo?.markets?.length ? (
+          <div style={{ marginBottom: 14, maxWidth: 440 }}>
+            <label htmlFor="main-market-select" style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--muted)", marginBottom: 6 }}>Main market / taluk</label>
+            <select id="main-market-select" value={market} onChange={(e) => pickMarket(e.target.value)} disabled={busy}>
+              <option value="">All main markets · district average</option>
+              {districtInfo.markets.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+            </select>
+          </div>
+        ) : null;
+      })()}
       {!info ? (
         <div className="panel" style={{ textAlign: "center", padding: 30 }}><div className="spinner" style={{ margin: "0 auto" }} /></div>
       ) : (
         <>
           <div className="pred-hero">
             <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>
-              📡 {district} · {info.variety} · latest market price
+              📡 {district}{market ? ` · ${market}` : ""} · {info.variety} · latest market price
             </div>
             <div style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginBottom: 12 }}>
               Data date: {fmtDate(info.today.date, true)} · {info.today.markets.slice(0, 3).join(", ")}
@@ -209,7 +222,7 @@ export default function PredictionPanel() {
             </div>
           </div>
 
-          {info.varieties.length > 1 && (
+          {!market && info.varieties.length > 1 && (
             <div style={{ marginBottom: 14 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)", marginBottom: 6 }}>Variety</div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
