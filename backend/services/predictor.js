@@ -195,7 +195,7 @@ function chooseLstmWeight(samples) {
 }
 
 // ---------- build all series & train ----------
-function makeSeries(dayMap) {
+function makeSeries(dayMap, modelKey, modelCache) {
   const days = [...dayMap.keys()].sort((a, b) => a - b);
   const first = days[0], last = days[days.length - 1];
   if (days.length < 25 || last - first < 90) return null; // not enough history
@@ -213,19 +213,30 @@ function makeSeries(dayMap) {
   const Hi = runFilter(lh, m.alpha, m.beta, m.phi);
   let lstmModel = null;
   let lstmWeight = 0;
-  let seriesBacktest = backtest(la);
-  if (days.length >= 120 && n >= 400) {
-    const samples = backtestLstm(la);
-    if (samples) {
-      lstmWeight = chooseLstmWeight(samples);
-      seriesBacktest = blendedBacktest(samples, lstmWeight);
-      if (lstmWeight > 0) lstmModel = lstm.train(la);
+  let seriesBacktest;
+  const cached = modelCache && Object.prototype.hasOwnProperty.call(modelCache, modelKey) ? modelCache[modelKey] : null;
+  let forecastMethod;
+  if (cached) {
+    lstmModel = lstm.deserialize(cached.model);
+    lstmWeight = cached.lstmWeight || 0;
+    seriesBacktest = cached.backtest || null;
+    forecastMethod = cached.forecastMethod || "trend model";
+  } else {
+    seriesBacktest = backtest(la);
+    if (days.length >= 120 && n >= 400) {
+      const samples = backtestLstm(la);
+      if (samples) {
+        lstmWeight = chooseLstmWeight(samples);
+        seriesBacktest = blendedBacktest(samples, lstmWeight);
+        if (lstmWeight > 0) lstmModel = lstm.train(la);
+      }
     }
+    forecastMethod = lstmWeight > 0 ? `LSTM + trend ensemble (${Math.round(lstmWeight * 100)}% LSTM)` : "trend model";
   }
   return {
     first, last, n, days, dayMap, la, phi: m.phi,
     lstm: lstmModel, lstmWeight,
-    forecastMethod: lstmWeight > 0 ? `LSTM + trend ensemble (${Math.round(lstmWeight * 100)}% LSTM)` : "trend model",
+    forecastMethod,
     params: { alpha: m.alpha, beta: m.beta, phi: m.phi },
     end: {
       a: [A.L[n - 1], A.B[n - 1]],
@@ -236,7 +247,7 @@ function makeSeries(dayMap) {
   };
 }
 
-function buildStore(rows) {
+function buildStore(rows, modelCache = null) {
   const groups = new Map(); // "district|variety" -> Map(day -> bucket)
   const marketGroups = new Map(); // "district|market" -> Map(day -> bucket)
   const add = (key, day, r) => {
@@ -265,12 +276,12 @@ function buildStore(rows) {
   }
   const series = new Map();
   for (const [key, dayMap] of groups) {
-    const s = makeSeries(dayMap);
+    const s = makeSeries(dayMap, `district:${key}`, modelCache);
     if (s) series.set(key, s);
   }
   const marketSeries = new Map();
   for (const [key, dayMap] of marketGroups) {
-    const s = makeSeries(dayMap);
+    const s = makeSeries(dayMap, `market:${key}`, modelCache);
     if (s) marketSeries.set(key, s);
   }
   // district -> varieties sorted by number of trading days (most traded first)
@@ -283,6 +294,27 @@ function buildStore(rows) {
     if (list.length) districts.set(d, list);
   }
   return { series, districts, marketSeries };
+}
+
+function exportModelCache(store) {
+  const models = {};
+  for (const [key, series] of store.series) {
+    models[`district:${key}`] = {
+      model: lstm.serialize(series.lstm),
+      lstmWeight: series.lstmWeight,
+      backtest: series.backtest,
+      forecastMethod: series.forecastMethod,
+    };
+  }
+  for (const [key, series] of store.marketSeries) {
+    models[`market:${key}`] = {
+      model: lstm.serialize(series.lstm),
+      lstmWeight: series.lstmWeight,
+      backtest: series.backtest,
+      forecastMethod: series.forecastMethod,
+    };
+  }
+  return models;
 }
 
 function snapshot(s) {
@@ -374,4 +406,4 @@ function predictFor(store, district, variety, days, market, todayIso) {
   };
 }
 
-module.exports = { buildStore, listDistricts, predictFor, ALL };
+module.exports = { buildStore, exportModelCache, listDistricts, predictFor, ALL };

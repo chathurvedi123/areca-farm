@@ -6,6 +6,7 @@ const { execFileSync } = require("child_process");
 
 process.env.DATASET_PATH ||= "D:\\dataset for areca\\dataset.xlsx";
 const dataset = require("../services/dataset");
+const { rebuildModelCache } = require("../services/modelCache");
 
 const REPORT_URL = "https://krama.karnataka.gov.in/reports/DateWiseReport";
 const FORM = {
@@ -194,10 +195,13 @@ async function main() {
 
   const built = await dataset.buildPrebuilt();
   console.log(`Rebuilt deployed snapshot: ${built.rows} rows`);
+  const modelCache = await rebuildModelCache(built.builtAt);
+  console.log(`Rebuilt ${modelCache.models} cached LSTM/trend model entries`);
 
   const repoRoot = path.resolve(__dirname, "../..");
   const priceFile = path.join(repoRoot, "backend", "data", "prices.json");
   execFileSync("git", ["add", "--", priceFile], { cwd: repoRoot, stdio: "inherit" });
+  execFileSync("git", ["add", "--", path.join(repoRoot, "backend", "data", "lstm-models.json")], { cwd: repoRoot, stdio: "inherit" });
   try {
     execFileSync("git", ["commit", "-m", `Update arecanut prices ${istToday}`], { cwd: repoRoot, stdio: "inherit" });
   } catch (error) {

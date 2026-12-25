@@ -174,4 +174,30 @@ function predictLog(model, history, horizon) {
   return model.mean + model.scale * clamp(next);
 }
 
-module.exports = { train, predictLog };
+function serialize(model) {
+  if (!model) return null;
+  return {
+    mean: model.mean,
+    scale: model.scale,
+    W: model.W.map((row) => Array.from(row)),
+    U: model.U.map((gate) => gate.map((row) => Array.from(row))),
+    b: model.b.map((row) => Array.from(row)),
+    outW: Array.from(model.outW),
+    outB: model.outB,
+  };
+}
+
+function deserialize(data) {
+  if (!data) return null;
+  return {
+    mean: data.mean,
+    scale: data.scale,
+    W: data.W.map((row) => Float64Array.from(row)),
+    U: data.U.map((gate) => gate.map((row) => Float64Array.from(row))),
+    b: data.b.map((row) => Float64Array.from(row)),
+    outW: Float64Array.from(data.outW),
+    outB: data.outB,
+  };
+}
+
+module.exports = { train, predictLog, serialize, deserialize };

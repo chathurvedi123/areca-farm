@@ -6,6 +6,10 @@
 const dataset = require("./dataset");
 const predictor = require("./predictor");
 const scraper = require("./scraper");
+const fs = require("fs");
+const path = require("path");
+
+const MODEL_CACHE_PATH = path.join(__dirname, "..", "data", "lstm-models.json");
 
 let store = null;
 let dataRows = [];
@@ -14,9 +18,9 @@ let state = { ready: false, loading: false, error: null };
 
 const rowKey = (row) => [row[0], row[1], String(row[2] || "").trim().toLowerCase(), String(row[3] || "").trim().toLowerCase()].join("|");
 
-function applyRows(rows, details = {}) {
+function applyRows(rows, details = {}, modelCache = null) {
   dataRows = rows;
-  store = predictor.buildStore(dataRows);
+  store = predictor.buildStore(dataRows, modelCache);
   const dates = dataRows.map((r) => r[0]).sort();
   state = {
     ...state,
@@ -33,10 +37,19 @@ async function init() {
   state = { ready: false, loading: true, error: null };
   const t0 = Date.now();
   try {
-    const { rows, file, fromCache, prebuilt } = await dataset.loadRows();
+    const { rows, file, fromCache, prebuilt, builtAt } = await dataset.loadRows();
     const tLoad = Date.now() - t0;
-    state = { ...state, file, fromCache, prebuilt: !!prebuilt, loadMs: tLoad, totalMs: Date.now() - t0 };
-    applyRows(rows);
+    let modelCache = null;
+    if (prebuilt && builtAt && fs.existsSync(MODEL_CACHE_PATH)) {
+      try {
+        const artifact = JSON.parse(fs.readFileSync(MODEL_CACHE_PATH, "utf8"));
+        if (artifact.dataBuiltAt === builtAt && artifact.models) modelCache = artifact.models;
+      } catch (e) {
+        console.warn("⚠️ LSTM model cache could not be read:", e.message);
+      }
+    }
+    state = { ...state, file, fromCache, prebuilt: !!prebuilt, builtAt, modelCacheLoaded: !!modelCache, loadMs: tLoad, totalMs: Date.now() - t0 };
+    applyRows(rows, {}, modelCache);
     console.log(
       `📊 Dataset ready: ${rows.length} rows (${state.firstDate} → ${state.lastDate}), ` +
       `${store.districts.size} districts, ${store.series.size} models trained in ${state.totalMs} ms` +

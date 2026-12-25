@@ -360,7 +360,7 @@ async function loadRows() {
   const files = listSourceFiles();
   if (!files.length && fs.existsSync(PREBUILT_PATH)) {
     const j = JSON.parse(fs.readFileSync(PREBUILT_PATH, "utf8"));
-    return { rows: j.rows, file: "prices.json (prebuilt, read-only)", files: [PREBUILT_PATH], perFile: { [PREBUILT_PATH]: j.rows.length }, fromCache: true, prebuilt: true };
+    return { rows: j.rows, builtAt: j.builtAt || null, file: "prices.json (prebuilt, read-only)", files: [PREBUILT_PATH], perFile: { [PREBUILT_PATH]: j.rows.length }, fromCache: true, prebuilt: true };
   }
   if (!files.length) {
     throw new Error("Dataset not found. Looked for: " + [process.env.DATASET_PATH, ...LOCAL_PATHS, ...FALLBACK_PATHS].filter(Boolean).join("  |  "));
@@ -539,8 +539,9 @@ async function buildPrebuilt() {
   const r = await loadRows();
   if (r.prebuilt) throw new Error("No Excel/HTML dataset found on this machine - nothing to build from.");
   fs.mkdirSync(path.dirname(PREBUILT_PATH), { recursive: true });
-  fs.writeFileSync(PREBUILT_PATH, JSON.stringify({ builtAt: new Date().toISOString(), source: r.file, rows: r.rows }));
-  return { rows: r.rows.length, file: PREBUILT_PATH, bytes: fs.statSync(PREBUILT_PATH).size };
+  const builtAt = new Date().toISOString();
+  fs.writeFileSync(PREBUILT_PATH, JSON.stringify({ builtAt, source: r.file, rows: r.rows }));
+  return { rows: r.rows.length, builtAt, file: PREBUILT_PATH, bytes: fs.statSync(PREBUILT_PATH).size };
 }
 
 module.exports = {
