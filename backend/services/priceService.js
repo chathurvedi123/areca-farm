@@ -8,8 +8,26 @@ const predictor = require("./predictor");
 const scraper = require("./scraper");
 
 let store = null;
+let dataRows = [];
 let refreshing = false;
 let state = { ready: false, loading: false, error: null };
+
+const rowKey = (row) => [row[0], row[1], String(row[2] || "").trim().toLowerCase(), String(row[3] || "").trim().toLowerCase()].join("|");
+
+function applyRows(rows, details = {}) {
+  dataRows = rows;
+  store = predictor.buildStore(dataRows);
+  const dates = dataRows.map((r) => r[0]).sort();
+  state = {
+    ...state,
+    ready: true, loading: false, error: null,
+    rows: dataRows.length,
+    firstDate: dates[0], lastDate: dates[dates.length - 1],
+    districtsWithData: store.districts.size,
+    seriesTrained: store.series.size,
+    ...details,
+  };
+}
 
 async function init() {
   state = { ready: false, loading: true, error: null };
@@ -17,16 +35,8 @@ async function init() {
   try {
     const { rows, file, fromCache, prebuilt } = await dataset.loadRows();
     const tLoad = Date.now() - t0;
-    store = predictor.buildStore(rows);
-    const dates = rows.map((r) => r[0]).sort();
-    state = {
-      ready: true, loading: false, error: null,
-      file, fromCache, prebuilt: !!prebuilt, rows: rows.length,
-      firstDate: dates[0], lastDate: dates[dates.length - 1],
-      districtsWithData: store.districts.size,
-      seriesTrained: store.series.size,
-      loadMs: tLoad, totalMs: Date.now() - t0,
-    };
+    state = { ...state, file, fromCache, prebuilt: !!prebuilt, loadMs: tLoad, totalMs: Date.now() - t0 };
+    applyRows(rows);
     console.log(
       `📊 Dataset ready: ${rows.length} rows (${state.firstDate} → ${state.lastDate}), ` +
       `${store.districts.size} districts, ${store.series.size} models trained in ${state.totalMs} ms` +
@@ -40,14 +50,29 @@ async function init() {
 }
 
 async function refresh() {
-  if (state.prebuilt) return { fetched: 0, added: 0, errors: ["This server uses a read-only prebuilt dataset. Update on your PC, run npm run build-data, then push."] };
   if (refreshing) return { busy: true };
   refreshing = true;
   try {
     const { rows, errors } = await scraper.fetchLatest();
     let added = 0;
-    if (rows.length) added = await dataset.appendRows(rows);
-    if (added > 0) await init(); // retrain with the new rows
+    if (rows.length && state.prebuilt) {
+      const merged = new Map(dataRows.map((row) => [rowKey(row), row]));
+      for (const row of rows) {
+        const key = rowKey(row);
+        const previous = merged.get(key);
+        if (!previous || JSON.stringify(previous) !== JSON.stringify(row)) added++;
+        merged.set(key, row);
+      }
+      if (added > 0) applyRows([...merged.values()].sort((a, b) => a[0].localeCompare(b[0])));
+    } else if (rows.length) {
+      added = await dataset.appendRows(rows);
+      if (added > 0) await init(); // retrain with the new rows
+    }
+    state = {
+      ...state,
+      lastRefreshAt: new Date().toISOString(),
+      lastRefreshError: errors.length ? errors.join("; ") : null,
+    };
     return { fetched: rows.length, added, errors, lastDate: state.lastDate };
   } finally {
     refreshing = false;

@@ -16,6 +16,8 @@ To build the frontend for production, run `npm run build` from `frontend`.
 
 The repository includes `render.yaml`, which deploys the React site and API together as one web service. The app uses the tracked prebuilt price data in `backend/data/prices.json` when no Excel file is present.
 
+For automatic online price updates, add `DATA_GOV_API_KEY` to the Render service's Environment settings and set `AUTO_UPDATE` to `true`. The service checks for new Karnataka arecanut records at startup and every six hours. Without the API key, the prebuilt data remains the latest available snapshot.
+
 1. Push the project to the GitHub repository connected to your Render account.
 2. In Render, choose **New + → Blueprint**, connect `chathurvedi123/areca-farm`, and deploy the Blueprint.
 3. When Render asks for `MONGO_URI`, provide a MongoDB Atlas connection string. The local `mongodb://localhost` address cannot be used by Render. Create a database user and allow Render to connect in Atlas network access settings.
