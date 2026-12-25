@@ -16,7 +16,7 @@ To build the frontend for production, run `npm run build` from `frontend`.
 
 The repository includes `render.yaml`, which deploys the React site and API together as one web service. The app uses the tracked prebuilt price data in `backend/data/prices.json` when no Excel file is present.
 
-The published app loads the tracked snapshot in `backend/data/prices.json`. The prediction picker shows the ten main districts with active arecanut data, then offers each district's five most active APMC markets (taluk markets) for market-level forecasts. This repository also has an importer for the Karnataka Department of Agricultural Marketing's [Date Wise Report](https://krama.karnataka.gov.in/reports/DateWiseReport). It checks the current and previous month for arecanut prices, adds unseen records to `D:\dataset for areca\dataset.xlsx`, rebuilds the snapshot, then pushes the snapshot so Render can deploy it.
+The published app loads the tracked snapshot in `backend/data/prices.json`. The prediction picker shows the ten main districts with active arecanut data, then offers each district's five most active APMC markets (taluk markets) for market-level forecasts. The price models use a lightweight LSTM with a trend model; recent holdout results decide the LSTM's weight for each series. This repository also has an importer for the Karnataka Department of Agricultural Marketing's [Date Wise Report](https://krama.karnataka.gov.in/reports/DateWiseReport). It checks the current and previous month for arecanut prices, adds unseen records to `D:\dataset for areca\dataset.xlsx`, rebuilds the snapshot, then pushes the snapshot so Render can deploy it.
 
 To run one update manually from the repository folder:
 

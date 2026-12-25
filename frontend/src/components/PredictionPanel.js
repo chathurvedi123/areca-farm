@@ -218,7 +218,7 @@ export default function PredictionPanel() {
               <Box label="↓ LOW (ಕನಿಷ್ಠ)" value={info.today.low} color="#ff9090" />
             </div>
             <div style={{ fontSize: 11, color: "rgba(255,255,255,0.4)", marginTop: 10 }}>
-              Model trained on {info.observations} trading days since {fmtDate(info.since, true)}
+              {info.forecastMethod} · trained on {info.observations} trading days since {fmtDate(info.since, true)}
             </div>
           </div>
 
