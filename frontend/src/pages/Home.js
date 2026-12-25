@@ -12,7 +12,7 @@ export default function Home() {
   };
 
   return (
-    <div className="page-bg home-page-bg">
+    <div className="page-bg">
       <div className="container">
         <section className="home-section">
 
