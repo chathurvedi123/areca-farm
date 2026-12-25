@@ -62,10 +62,29 @@ tr:last-child td { border-bottom: 0; }
 .empty { padding: 28px; text-align: center; color: var(--muted); font-size: 14px; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
 .pred-hero { background: linear-gradient(135deg,#0a1f12,#163d22); border-radius: 14px; padding: 24px; margin-bottom: 16px; border: 1px solid rgba(123,173,53,0.3); color: #fff; }
+.home-section { min-height: 90vh; display: grid; grid-template-columns: minmax(0,1.25fr) minmax(280px,.75fr); grid-template-areas: "intro art" "strip strip" "roles roles"; align-content: center; align-items: center; gap: 24px 12px; }
+.home-intro { grid-area: intro; max-width: 780px; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,.35); position: relative; z-index: 1; }
+.home-intro h1 { font-size: clamp(34px,6vw,72px); line-height: .97; margin: 14px 0; }
+.home-intro p { color: rgba(255,255,255,.88); font-size: 18px; max-width: 680px; }
+.areca-art { grid-area: art; min-height: 330px; display: grid; place-items: center; position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,.2); border-radius: 24px; background: radial-gradient(ellipse at 50% 54%,rgba(178,209,112,.2),transparent 60%),linear-gradient(145deg,rgba(255,255,255,.12),rgba(255,255,255,.035)); }
+.areca-art-glow { position: absolute; width: 225px; height: 225px; top: 42px; left: 50%; transform: translateX(-50%); border-radius: 50%; background: rgba(177,209,107,.12); filter: blur(30px); }
+.areca-tree { position: relative; z-index: 1; width: min(100%,390px); height: auto; max-height: 365px; margin-top: -8px; filter: drop-shadow(0 16px 20px rgba(0,0,0,.14)); }
+.areca-art-caption { position: absolute; z-index: 2; left: 18px; bottom: 16px; color: rgba(255,255,255,.82); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.home-section > .farm-strip { grid-area: strip; }
+.home-section > .role-grid { grid-area: roles; }
 @media (max-width: 860px) {
+  .home-section { min-height: auto; grid-template-columns: minmax(0,1fr) minmax(190px,.72fr); gap: 20px 8px; padding: 32px 0; }
+  .areca-art { min-height: 260px; }
+  .areca-tree { max-height: 280px; }
   .stat-grid { grid-template-columns: 1fr 1fr; }
   .role-grid { grid-template-columns: 1fr 1fr; }
   .form-row { grid-template-columns: 1fr; }
   .dash-grid { grid-template-columns: 1fr; }
   .farm-strip { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .home-section { grid-template-columns: 1fr; grid-template-areas: "intro" "art" "strip" "roles"; }
+  .areca-art { min-height: 235px; }
+  .areca-tree { width: min(76%,270px); max-height: 245px; }
+  .home-intro p { font-size: 16px; }
 }
