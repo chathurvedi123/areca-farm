@@ -1,0 +1,61 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Areca Farm: backend",
+      "type": "shell",
+      "command": "npm start --prefix backend",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "areca-farm-backend",
+        "pattern": [{ "regexp": "^$" }],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^> areca-backend@",
+          "endsPattern": "^🚀 Server running on port \\d+$"
+        }
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "group": "areca-farm"
+      }
+    },
+    {
+      "label": "Areca Farm: frontend",
+      "type": "shell",
+      "command": "npm start --prefix frontend",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PORT": "3000"
+        }
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "areca-farm-frontend",
+        "pattern": [{ "regexp": "^$" }],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^Starting the development server",
+          "endsPattern": "^webpack compiled successfully$"
+        }
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "group": "areca-farm"
+      }
+    },
+    {
+      "label": "Areca Farm: start both",
+      "dependsOn": [
+        "Areca Farm: backend",
+        "Areca Farm: frontend"
+      ],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    }
+  ]
+}

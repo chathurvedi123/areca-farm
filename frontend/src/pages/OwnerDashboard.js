@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate }         from "react-router-dom";
+import { useNavigate }         from "react-router";
 import { getOwnerStats, generateCode } from "../api/client";
 import { useAuth }             from "../components/AuthContext";
 import PredictionPanel         from "../components/PredictionPanel";
