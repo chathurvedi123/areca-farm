@@ -1,6 +1,8 @@
 const express   = require("express");
 const cors      = require("cors");
 const dotenv    = require("dotenv");
+const fs        = require("fs");
+const path      = require("path");
 const connectDB = require("./config/db");
 const prices    = require("./services/priceService");
 
@@ -23,8 +25,20 @@ app.use("/api/farmers", require("./routes/farmers"));
 app.use("/api/owner",   require("./routes/owner"));
 app.use("/api/prices",  require("./routes/prices"));
 
+// In production, Render serves the React build from this same service.
+const frontendBuild = path.join(__dirname, "..", "frontend", "build");
+app.use(express.static(frontendBuild));
+
 app.get("/", (req, res) => {
+  const index = path.join(frontendBuild, "index.html");
+  if (fs.existsSync(index)) return res.sendFile(index);
   res.json({ message: "🌿 Areca Farm Management API is running", prices: prices.status() });
+});
+app.get("*", (req, res, next) => {
+  if (req.path.startsWith("/api/")) return next();
+  const index = path.join(frontendBuild, "index.html");
+  if (fs.existsSync(index)) return res.sendFile(index);
+  next();
 });
 
 app.use((req, res) => {

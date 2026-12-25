@@ -1,7 +1,8 @@
 import axios from "axios";
 
-// ── PUT YOUR RENDER URL HERE ──
-const BACKEND_URL = process.env.REACT_APP_API_URL || "http://localhost:5000";
+// In development, CRA forwards relative /api requests to localhost:5000.
+// In production, the frontend and API are served from the same host.
+const BACKEND_URL = process.env.REACT_APP_API_URL || "";
 
 const API = axios.create({
   baseURL: `${BACKEND_URL}/api`,
