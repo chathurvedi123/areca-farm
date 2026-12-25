@@ -16,7 +16,24 @@ To build the frontend for production, run `npm run build` from `frontend`.
 
 The repository includes `render.yaml`, which deploys the React site and API together as one web service. The app uses the tracked prebuilt price data in `backend/data/prices.json` when no Excel file is present.
 
-For automatic online price updates, add `DATA_GOV_API_KEY` to the Render service's Environment settings and set `AUTO_UPDATE` to `true`. The service checks for new Karnataka arecanut records at startup and every six hours. Without the API key, the prebuilt data remains the latest available snapshot.
+The published app loads the tracked snapshot in `backend/data/prices.json`. This repository also has an importer for the Karnataka Department of Agricultural Marketing's [Date Wise Report](https://krama.karnataka.gov.in/reports/DateWiseReport). It checks the current and previous month for arecanut prices, adds unseen records to `D:\dataset for areca\dataset.xlsx`, rebuilds the snapshot, then pushes the snapshot so Render can deploy it.
+
+To run one update manually from the repository folder:
+
+```powershell
+npm run update-krama-data --prefix backend
+```
+
+To schedule it daily at 6:30 PM, run this once in PowerShell from the repository folder:
+
+```powershell
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File "D:\Projects\areca-new\backend\scripts\run-krama-update.ps1"'
+$trigger = New-ScheduledTaskTrigger -Daily -At '6:30 PM'
+$principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
+Register-ScheduledTask -TaskName 'Areca Farm Daily Price Update' -Action $action -Trigger $trigger -Principal $principal -Description 'Fetch Karnataka arecanut market prices, update the workbook and publish the app snapshot.'
+```
+
+The PC must be on and you must be signed in at the scheduled time. The updater log is saved in `%LOCALAPPDATA%\ArecaFarm\krama-update.log`. A successful GitHub push triggers the existing Render deployment.
 
 1. Push the project to the GitHub repository connected to your Render account.
 2. In Render, choose **New + → Blueprint**, connect `chathurvedi123/areca-farm`, and deploy the Blueprint.

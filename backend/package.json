@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "build-data": "node scripts/build-data.js"
+    "build-data": "node scripts/build-data.js",
+    "update-krama-data": "node scripts/update-krama-data.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
