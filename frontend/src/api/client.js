@@ -1,12 +1,15 @@
 import axios from "axios";
 
 // In development, CRA forwards relative /api requests to localhost:5000.
-// In production, the frontend and API are served from the same host.
-const BACKEND_URL = process.env.REACT_APP_API_URL || "";
+// Render serves the frontend and API from one host. Vercel serves only the
+// frontend, so send its API requests to the Render backend.
+const BACKEND_URL = process.env.REACT_APP_API_URL ||
+  (window.location.hostname.endsWith(".vercel.app") ? "https://areca-farm.onrender.com" : "");
 
 const API = axios.create({
   baseURL: `${BACKEND_URL}/api`,
-  timeout: 30000,
+  // Render's free service may need 50+ seconds to wake after inactivity.
+  timeout: 90000,
   headers: {
     "Content-Type": "application/json",
   },
